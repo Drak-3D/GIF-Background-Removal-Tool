@@ -1,0 +1,2382 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GIF Background Remover Studio — Offline</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Transparency checkerboard patterns for Dark & Light modes */
+    .dark .checkerboard {
+      background-color: #161b26;
+      background-image:
+        linear-gradient(45deg, rgba(148, 163, 184, 0.16) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148, 163, 184, 0.16) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.16) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.16) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    html:not(.dark) .checkerboard {
+      background-color: #f1f5f9;
+      background-image:
+        linear-gradient(45deg, rgba(100, 116, 139, 0.18) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(100, 116, 139, 0.18) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(100, 116, 139, 0.18) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(100, 116, 139, 0.18) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    .thin-scrollbar::-webkit-scrollbar {
+      height: 7px;
+      width: 7px;
+    }
+    .thin-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+    .thin-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.75);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-150 selection:bg-indigo-500 selection:text-white">
+  <!-- Top Header Bar -->
+  <header class="border-b border-slate-200 dark:border-slate-800/90 bg-white/90 dark:bg-[#11151f]/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-emerald-400 flex items-center justify-center shadow-md shadow-indigo-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight">GIF Background Studio</h1>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">
+              Offline
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Client-side frame unpacker, background keying & LZW GIF exporter</p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="gifFileInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs sm:text-sm font-medium transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Open GIF</span>
+        </label>
+        <input id="gifFileInput" type="file" accept=".gif,image/gif" class="hidden" />
+
+        <button id="sampleGifBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-medium transition">
+          <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Sample</span>
+        </button>
+
+        <button id="openExportModalBtn" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-500 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Export GIF</span>
+        </button>
+
+        <div class="h-5 w-px bg-slate-200 dark:bg-slate-800 mx-0.5"></div>
+
+        <!-- Theme Toggle Button -->
+        <button id="themeToggleBtn" type="button" title="Switch Theme (Dark / Light)" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+
+        <!-- Help / Tips Modal Trigger -->
+        <button id="helpModalBtn" type="button" title="Tips & Shortcuts" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <svg class="w-4 h-4 text-indigo-500 dark:text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="hidden sm:inline">Tips</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="statusBanner" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3">
+    <div id="statusBannerBox" class="rounded-xl px-4 py-2 text-xs sm:text-sm flex items-center justify-between gap-3 border">
+      <span id="statusBannerText"></span>
+      <button id="closeBannerBtn" type="button" class="text-xs opacity-75 hover:opacity-100 px-2 py-0.5 rounded">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Empty State / Dropzone -->
+    <section id="dropZone" class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500/70 bg-white dark:bg-[#11151f] transition p-8 sm:p-12 text-center">
+      <div class="max-w-md mx-auto space-y-3.5">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-center text-indigo-500 dark:text-indigo-400">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+        <h2 class="text-base sm:text-lg font-semibold">Drop an animated .GIF file here</h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          100% local browser processing. Unpacks frames, removes backgrounds with Magic Wand or Color Key, and exports transparent GIFs.
+        </p>
+        <div class="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+          <label for="gifFileInput" class="cursor-pointer px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">
+            Browse GIF File
+          </label>
+          <button id="sampleGifBtnInline" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-sm font-medium transition">
+            Load Sample Logo GIF
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Editor Workspace -->
+    <div id="workspace" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left Sidebar: Tools & Live Preview (5 cols) -->
+        <aside class="lg:col-span-5 space-y-4">
+          <!-- Tool Controls Card -->
+          <div class="rounded-2xl bg-white dark:bg-[#11151f] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Removal Tools</span>
+              <span id="frameCounterBadge" class="text-xs font-mono font-medium px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                Frame 1 / 1
+              </span>
+            </div>
+
+            <!-- 4 Tool Buttons: Wand, Color Key, Eraser Brush, Restore Brush -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button id="toolWandBtn" type="button" class="tool-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-center transition bg-indigo-600/15 border-indigo-500 text-indigo-600 dark:text-indigo-300 font-semibold">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                </svg>
+                <span class="text-xs">Wand</span>
+              </button>
+
+              <button id="toolGlobalBtn" type="button" class="tool-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-center transition bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 font-medium">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                </svg>
+                <span class="text-xs">Color Key</span>
+              </button>
+
+              <button id="toolEraserBtn" type="button" class="tool-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-center transition bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 font-medium">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                <span class="text-xs">Eraser</span>
+              </button>
+
+              <button id="toolRestoreBtn" type="button" class="tool-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-center transition bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 font-medium">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+                <span class="text-xs">Restore</span>
+              </button>
+            </div>
+
+            <!-- Sampled Color & Instant Remove Toggle -->
+            <div id="colorSampleRow" class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0b0e14] border border-slate-200 dark:border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <div id="sampledColorSwatch" class="w-8 h-8 rounded-lg border border-slate-300 dark:border-white/20 checkerboard"></div>
+                <div>
+                  <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Sampled Background</div>
+                  <div id="sampledColorLabel" class="text-xs font-mono text-slate-700 dark:text-slate-200">Click canvas</div>
+                </div>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input id="autoApplyOnClick" type="checkbox" checked class="rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-indigo-600 focus:ring-indigo-500" />
+                <span>Auto-erase</span>
+              </label>
+            </div>
+
+            <!-- Brush Size Control (visible for Eraser/Restore) -->
+            <div id="brushControlRow" class="hidden space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="brushSizeSlider" class="font-medium text-slate-600 dark:text-slate-300">Brush Size</label>
+                <span id="brushSizeValue" class="font-mono font-semibold text-indigo-600 dark:text-indigo-400">12 px</span>
+              </div>
+              <input id="brushSizeSlider" type="range" min="1" max="64" value="12" class="w-full accent-indigo-500 cursor-pointer" />
+            </div>
+
+            <!-- Tolerance Slider -->
+            <div id="toleranceControlRow" class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="toleranceSlider" class="font-medium text-slate-600 dark:text-slate-300">Color Tolerance</label>
+                <span id="toleranceValue" class="font-mono font-semibold text-indigo-600 dark:text-indigo-400">28</span>
+              </div>
+              <input id="toleranceSlider" type="range" min="0" max="220" value="28" class="w-full accent-indigo-500 cursor-pointer" />
+            </div>
+
+            <!-- 1-Bit Alpha Cutoff Slider -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="featherSlider" class="font-medium text-slate-600 dark:text-slate-300">1-Bit Alpha Edge Cutoff</label>
+                <span id="featherValue" class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">128</span>
+              </div>
+              <input id="featherSlider" type="range" min="1" max="254" value="128" class="w-full accent-emerald-500 cursor-pointer" />
+            </div>
+
+            <!-- Apply Scope Actions -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button id="applyCurrentBtn" type="button" disabled class="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-500 text-white text-xs font-semibold transition">
+                Apply to Frame
+              </button>
+              <button id="applyAllBtn" type="button" disabled class="px-3 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-500 text-white text-xs font-semibold transition">
+                Apply to All Frames
+              </button>
+            </div>
+
+            <!-- History & Reset Bar -->
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div class="flex items-center gap-1.5">
+                <button id="undoBtn" type="button" disabled title="Undo (Ctrl+Z)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-40 text-xs font-medium transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                  </svg>
+                  <span>Undo</span>
+                </button>
+                <button id="redoBtn" type="button" disabled title="Redo (Ctrl+Y)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-40 text-xs font-medium transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6" />
+                  </svg>
+                  <span>Redo</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="clearSelectionBtn" type="button" disabled class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-40 text-xs transition">
+                  Deselect
+                </button>
+                <button id="resetFramesBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-600 dark:text-rose-300 transition">
+                  Reset All
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Output Preview Card -->
+          <div class="rounded-2xl bg-white dark:bg-[#11151f] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Live Animation Preview</span>
+              <button id="toggleAnimPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-medium transition">
+                Pause
+              </button>
+            </div>
+
+            <div class="checkerboard rounded-xl border border-slate-200 dark:border-slate-800 min-h-[180px] flex items-center justify-center p-4 overflow-hidden">
+              <canvas id="livePreviewCanvas" class="max-w-full max-h-[210px] object-contain rounded"></canvas>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <span id="gifMetaLabel">—</span>
+              <span id="loopMetaLabel">Loop: ∞</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Main Canvas Area (7 cols) -->
+        <section class="lg:col-span-7 rounded-2xl bg-white dark:bg-[#11151f] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Frame Canvas</span>
+              <span id="zoomBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Fit</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button id="zoomOutBtn" type="button" title="Zoom Out" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
+                </svg>
+              </button>
+              <button id="zoomFitBtn" type="button" title="Fit to View" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-medium transition">
+                Fit
+              </button>
+              <button id="zoomInBtn" type="button" title="Zoom In" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+              <div class="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1"></div>
+              <button id="prevFrameBtn" type="button" title="Previous Frame (Left Arrow)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button id="nextFrameBtn" type="button" title="Next Frame (Right Arrow)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Canvas Container -->
+          <div id="canvasViewport" class="checkerboard rounded-2xl border border-slate-200 dark:border-slate-800 min-h-[360px] sm:min-h-[450px] flex items-center justify-center p-4 overflow-auto relative">
+            <canvas id="editorCanvas" class="cursor-crosshair rounded shadow-md transition-transform duration-75" style="image-rendering: pixelated;"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <!-- Filmstrip Timeline -->
+      <section class="rounded-2xl bg-white dark:bg-[#11151f] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Frames Timeline</span>
+          <div class="flex items-center gap-2 text-xs">
+            <label for="globalDelayInput" class="text-slate-500 dark:text-slate-400">Global delay (ms):</label>
+            <input id="globalDelayInput" type="number" min="20" max="5000" step="10" value="100" class="w-20 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+            <button id="applyGlobalDelayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 font-medium transition">
+              Set All
+            </button>
+          </div>
+        </div>
+
+        <div id="frameStrip" class="flex gap-3 overflow-x-auto pb-2 thin-scrollbar"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- HIDDEN TIPS / SHORTCUTS MODAL                                           -->
+  <!-- ======================================================================= -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#131824] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="text-base font-bold">Quick Tips & Keyboard Shortcuts</h3>
+        <button id="closeHelpModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <div>
+          <span class="font-semibold text-indigo-600 dark:text-indigo-400">1. Magic Wand vs. Color Key:</span>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <strong>Wand</strong> removes contiguous regions connected to the clicked pixel. <strong>Color Key</strong> removes all matching pixels across the entire frame—ideal for enclosed letter interiors (e.g., inside "O", "A", "P").
+          </p>
+        </div>
+
+        <div>
+          <span class="font-semibold text-violet-600 dark:text-violet-400">2. Batch Apply Across All Frames:</span>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Click your background once on the active frame, then click <strong>Apply to All Frames</strong> to remove that background across every frame automatically.
+          </p>
+        </div>
+
+        <div>
+          <span class="font-semibold text-emerald-600 dark:text-emerald-400">3. 1-Bit GIF Transparency:</span>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            The GIF format only supports binary (1-bit) transparency—pixels are either 100% transparent or 100% opaque. Adjust <strong>1-Bit Alpha Edge Cutoff</strong> to trim anti-aliased fringe halos.
+          </p>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs">
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 rounded-lg">
+            <span class="text-slate-500 dark:text-slate-400">Prev / Next Frame</span>
+            <kbd class="font-mono font-semibold">← / →</kbd>
+          </div>
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 rounded-lg">
+            <span class="text-slate-500 dark:text-slate-400">Undo / Redo</span>
+            <kbd class="font-mono font-semibold">Ctrl+Z / Y</kbd>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button id="closeHelpModalFooterBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- EXPORT MODAL (ORIGINAL QUALITY VS CUSTOM + TARGET MAX FILE SIZE MB)     -->
+  <!-- ======================================================================= -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#131824] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto thin-scrollbar">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold">Export Transparent GIF</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Choose native original quality or customize size & target file weight</p>
+        </div>
+        <button id="closeExportModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Export Preset Tabs -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="exportModeOriginalBtn" type="button" class="p-3.5 rounded-xl border text-left transition bg-emerald-500/10 border-emerald-500 text-slate-900 dark:text-white">
+          <div class="font-semibold text-sm flex items-center justify-between">
+            <span>Original Quality</span>
+            <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-300">Native</span>
+          </div>
+          <p id="originalPresetSummary" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            Full native resolution, all frames, 255-color palette.
+          </p>
+        </button>
+
+        <button id="exportModeCustomBtn" type="button" class="p-3.5 rounded-xl border text-left transition bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700">
+          <div class="font-semibold text-sm flex items-center justify-between">
+            <span>Custom / Optimize</span>
+            <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">Flexible</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            Custom resolution, palette depth, or max MB target cap.
+          </p>
+        </button>
+      </div>
+
+      <!-- Custom Quality Options Panel -->
+      <div id="customExportPanel" class="hidden space-y-4 rounded-xl bg-slate-50 dark:bg-[#0b0e14] border border-slate-200 dark:border-slate-800 p-4">
+        <!-- Target Max File Size (MB) Auto-Optimizer -->
+        <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 space-y-2.5">
+          <label class="flex items-center justify-between cursor-pointer select-none">
+            <div class="flex items-center gap-2">
+              <input id="enableTargetSizeChk" type="checkbox" class="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-300">Auto-fit under Target Max Size (MB)</span>
+            </div>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">Smart Cap</span>
+          </label>
+
+          <div id="targetSizeInputGroup" class="hidden pt-1 flex flex-wrap items-center gap-2.5">
+            <div class="flex items-center gap-1.5">
+              <input id="targetMaxMbInput" type="number" min="0.05" max="100" step="0.1" value="2.0" class="w-24 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono font-semibold" />
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">MB</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" data-mb="0.5" class="mb-preset px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono hover:border-indigo-500">0.5 MB</button>
+              <button type="button" data-mb="2.0" class="mb-preset px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono hover:border-indigo-500">2 MB</button>
+              <button type="button" data-mb="5.0" class="mb-preset px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono hover:border-indigo-500">5 MB</button>
+              <button type="button" data-mb="8.0" class="mb-preset px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono hover:border-indigo-500">8 MB</button>
+            </div>
+            <p class="w-full text-[11px] text-slate-500 dark:text-slate-400">
+              Automatically tunes resolution scale, color count, and frame step if needed so the exported file never exceeds this limit.
+            </p>
+          </div>
+        </div>
+
+        <!-- Resolution Controls -->
+        <div id="manualCustomControls" class="space-y-3">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 dark:text-slate-300">Output Resolution</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-scale="100" class="scale-preset px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono hover:border-indigo-500">100%</button>
+                <button type="button" data-scale="75" class="scale-preset px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono hover:border-indigo-500">75%</button>
+                <button type="button" data-scale="50" class="scale-preset px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono hover:border-indigo-500">50%</button>
+                <button type="button" data-scale="25" class="scale-preset px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono hover:border-indigo-500">25%</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-11 gap-2 items-center pt-1">
+              <div class="col-span-5">
+                <label class="block text-[10px] text-slate-400 mb-0.5">Width (px)</label>
+                <input id="exportWidthInput" type="number" min="8" max="4096" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+              </div>
+              <div class="col-span-1 flex justify-center pt-4">
+                <button id="lockAspectBtn" type="button" title="Lock Aspect Ratio" class="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                </button>
+              </div>
+              <div class="col-span-5">
+                <label class="block text-[10px] text-slate-400 mb-0.5">Height (px)</label>
+                <input id="exportHeightInput" type="number" min="8" max="4096" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Max Colors & Frame Step -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label for="exportMaxColorsSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Max Palette Colors</label>
+              <select id="exportMaxColorsSelect" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs">
+                <option value="254" selected>255 colors (Maximum)</option>
+                <option value="127">128 colors (High)</option>
+                <option value="63">64 colors (Balanced)</option>
+                <option value="31">32 colors (Compact)</option>
+                <option value="15">16 colors (Smallest)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="exportFrameStepSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Frame Sampling</label>
+              <select id="exportFrameStepSelect" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs">
+                <option value="1" selected>Keep all frames (1x)</option>
+                <option value="2">Every 2nd frame (1/2 frames)</option>
+                <option value="3">Every 3rd frame (1/3 frames)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export Status / Result Report -->
+      <div id="exportProgressBox" class="hidden rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 text-xs space-y-1">
+        <div id="exportProgressTitle" class="font-semibold text-indigo-600 dark:text-indigo-400">Encoding GIF...</div>
+        <div id="exportProgressDetail" class="text-slate-500 dark:text-slate-400 font-mono">Preparing frames...</div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button id="cancelExportBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs sm:text-sm font-medium transition">
+          Close
+        </button>
+        <button id="confirmExportBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Generate & Download .GIF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. CLIENT-SIDE GIF87a / GIF89a DECODER (LZW + DISPOSAL + TRANSPARENCY)
+     * =========================================================================
+     */
+    function decodeGif(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      let pos = 0;
+
+      function readByte() {
+        if (pos >= bytes.length) throw new Error('Unexpected end of GIF file.');
+        return bytes[pos++];
+      }
+
+      function readUint16() {
+        const b0 = readByte();
+        const b1 = readByte();
+        return b0 | (b1 << 8);
+      }
+
+      function readAscii(len) {
+        let str = '';
+        for (let i = 0; i < len; i++) {
+          str += String.fromCharCode(readByte());
+        }
+        return str;
+      }
+
+      function readColorTable(count) {
+        const table = new Array(count);
+        for (let i = 0; i < count; i++) {
+          table[i] = [readByte(), readByte(), readByte()];
+        }
+        return table;
+      }
+
+      function readSubBlocks() {
+        const chunks = [];
+        while (true) {
+          const size = readByte();
+          if (size === 0) break;
+          if (pos + size > bytes.length) throw new Error('Corrupted GIF sub-block.');
+          chunks.push(bytes.subarray(pos, pos + size));
+          pos += size;
+        }
+        const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+        const merged = new Uint8Array(totalLen);
+        let offset = 0;
+        for (const c of chunks) {
+          merged.set(c, offset);
+          offset += c.length;
+        }
+        return merged;
+      }
+
+      function decodeLzw(minCodeSize, data, pixelCount) {
+        const clearCode = 1 << minCodeSize;
+        const eoiCode = clearCode + 1;
+        let codeSize = minCodeSize + 1;
+        let nextCode = eoiCode + 1;
+        const maxCode = 4096;
+
+        let dictionary = new Array(maxCode);
+        function resetDictionary() {
+          codeSize = minCodeSize + 1;
+          nextCode = eoiCode + 1;
+          for (let i = 0; i < clearCode; i++) {
+            dictionary[i] = [i];
+          }
+          dictionary[clearCode] = [clearCode];
+          dictionary[eoiCode] = [eoiCode];
+        }
+
+        resetDictionary();
+
+        let bitBuffer = 0;
+        let bitCount = 0;
+        let byteIdx = 0;
+
+        function readCode() {
+          while (bitCount < codeSize) {
+            if (byteIdx >= data.length) return eoiCode;
+            bitBuffer |= data[byteIdx++] << bitCount;
+            bitCount += 8;
+          }
+          const mask = (1 << codeSize) - 1;
+          const code = bitBuffer & mask;
+          bitBuffer >>= codeSize;
+          bitCount -= codeSize;
+          return code;
+        }
+
+        const output = new Uint8Array(pixelCount);
+        let outPos = 0;
+        let prevEntry = null;
+
+        while (outPos < pixelCount) {
+          const code = readCode();
+          if (code === eoiCode) break;
+
+          if (code === clearCode) {
+            resetDictionary();
+            prevEntry = null;
+            continue;
+          }
+
+          let entry;
+          if (code < nextCode && dictionary[code]) {
+            entry = dictionary[code];
+          } else if (code === nextCode && prevEntry) {
+            entry = prevEntry.concat(prevEntry[0]);
+          } else {
+            break;
+          }
+
+          for (let i = 0; i < entry.length && outPos < pixelCount; i++) {
+            output[outPos++] = entry[i];
+          }
+
+          if (prevEntry && nextCode < maxCode) {
+            dictionary[nextCode++] = prevEntry.concat(entry[0]);
+            if (nextCode === (1 << codeSize) && codeSize < 12) {
+              codeSize++;
+            }
+          }
+
+          prevEntry = entry;
+        }
+
+        return output;
+      }
+
+      const header = readAscii(6);
+      if (header !== 'GIF87a' && header !== 'GIF89a') {
+        throw new Error('Invalid file header. Expected GIF87a or GIF89a.');
+      }
+
+      const width = readUint16();
+      const height = readUint16();
+      if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
+        throw new Error('Invalid GIF canvas dimensions.');
+      }
+
+      const packed = readByte();
+      const hasGlobalColorTable = (packed & 0x80) !== 0;
+      const globalColorTableSize = 2 << (packed & 0x07);
+      readByte(); // bgColorIndex
+      readByte(); // pixelAspectRatio
+
+      const globalColorTable = hasGlobalColorTable ? readColorTable(globalColorTableSize) : null;
+
+      let loopCount = 0;
+      let currentGraphicControl = {
+        disposal: 0,
+        transparentIndex: null,
+        delayMs: 100
+      };
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.clearRect(0, 0, width, height);
+
+      let previousSnapshot = null;
+      const frames = [];
+
+      while (pos < bytes.length) {
+        const introducer = readByte();
+        if (introducer === 0x3b) break;
+
+        if (introducer === 0x21) {
+          const label = readByte();
+          if (label === 0xf9) {
+            const blockSize = readByte();
+            const gcPacked = readByte();
+            const delayCentiseconds = readUint16();
+            const transparentColorIndex = readByte();
+            const terminator = readByte();
+            if (terminator !== 0x00 && blockSize >= 4) pos--;
+
+            const disposal = (gcPacked >> 2) & 0x07;
+            const transparentFlag = (gcPacked & 0x01) !== 0;
+            const rawMs = delayCentiseconds * 10;
+            const delayMs = rawMs < 20 ? 100 : rawMs;
+
+            currentGraphicControl = {
+              disposal,
+              transparentIndex: transparentFlag ? transparentColorIndex : null,
+              delayMs
+            };
+          } else if (label === 0xff) {
+            const appBlock = readSubBlocks();
+            const appId = String.fromCharCode(...appBlock.slice(0, 8));
+            if (appId === 'NETSCAPE' && appBlock.length >= 11 && appBlock[8] === 0x01) {
+              loopCount = appBlock[9] | (appBlock[10] << 8);
+            }
+          } else {
+            readSubBlocks();
+          }
+        } else if (introducer === 0x2c) {
+          const left = readUint16();
+          const top = readUint16();
+          const imgWidth = readUint16();
+          const imgHeight = readUint16();
+          const imgPacked = readByte();
+
+          const hasLocalColorTable = (imgPacked & 0x80) !== 0;
+          const interlaced = (imgPacked & 0x40) !== 0;
+          const localColorTableSize = 2 << (imgPacked & 0x07);
+
+          const localColorTable = hasLocalColorTable ? readColorTable(localColorTableSize) : null;
+          const colorTable = localColorTable || globalColorTable;
+
+          const minCodeSize = readByte();
+          const compressedData = readSubBlocks();
+          const pixelCount = imgWidth * imgHeight;
+          let indices = decodeLzw(minCodeSize, compressedData, pixelCount);
+
+          if (interlaced) {
+            const deinterlaced = new Uint8Array(pixelCount);
+            const passes = [
+              { start: 0, step: 8 },
+              { start: 4, step: 8 },
+              { start: 2, step: 4 },
+              { start: 1, step: 2 }
+            ];
+            let srcRow = 0;
+            for (const pass of passes) {
+              for (let y = pass.start; y < imgHeight; y += pass.step) {
+                for (let x = 0; x < imgWidth; x++) {
+                  deinterlaced[y * imgWidth + x] = indices[srcRow * imgWidth + x];
+                }
+                srcRow++;
+              }
+            }
+            indices = deinterlaced;
+          }
+
+          if (currentGraphicControl.disposal === 3) {
+            previousSnapshot = ctx.getImageData(0, 0, width, height);
+          }
+
+          const patchImage = ctx.createImageData(imgWidth, imgHeight);
+          const patchData = patchImage.data;
+
+          for (let i = 0; i < pixelCount; i++) {
+            const colorIdx = indices[i];
+            const outIdx = i * 4;
+            if (
+              currentGraphicControl.transparentIndex !== null &&
+              colorIdx === currentGraphicControl.transparentIndex
+            ) {
+              patchData[outIdx + 3] = 0;
+            } else if (colorTable && colorTable[colorIdx]) {
+              const [r, g, b] = colorTable[colorIdx];
+              patchData[outIdx] = r;
+              patchData[outIdx + 1] = g;
+              patchData[outIdx + 2] = b;
+              patchData[outIdx + 3] = 255;
+            } else {
+              patchData[outIdx + 3] = 0;
+            }
+          }
+
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = imgWidth;
+          tempCanvas.height = imgHeight;
+          tempCanvas.getContext('2d').putImageData(patchImage, 0, 0);
+          ctx.drawImage(tempCanvas, left, top);
+
+          frames.push({
+            imageData: ctx.getImageData(0, 0, width, height),
+            delayMs: currentGraphicControl.delayMs
+          });
+
+          if (currentGraphicControl.disposal === 2) {
+            ctx.clearRect(left, top, imgWidth, imgHeight);
+          } else if (currentGraphicControl.disposal === 3 && previousSnapshot) {
+            ctx.putImageData(previousSnapshot, 0, 0);
+          }
+
+          currentGraphicControl = {
+            disposal: 0,
+            transparentIndex: null,
+            delayMs: 100
+          };
+        } else {
+          if (pos < bytes.length) {
+            readSubBlocks();
+          } else {
+            break;
+          }
+        }
+      }
+
+      if (frames.length === 0) {
+        throw new Error('No frames found in GIF file.');
+      }
+
+      return { width, height, loopCount, frames };
+    }
+
+    /**
+     * =========================================================================
+     * 2. CLIENT-SIDE GIF89a LZW ENCODER (CONFIGURABLE PALETTE & TRANSPARENCY)
+     * =========================================================================
+     */
+    function encodeGif(width, height, frames, loopCount = 0, options = {}) {
+      const maxOpaqueColors = Math.max(2, Math.min(254, options.maxColors || 254));
+      const alphaThreshold = options.alphaThreshold || 128;
+
+      function buildPaletteAndIndices(imageData) {
+        const data = imageData.data;
+        const totalPixels = width * height;
+        const isTransparent = new Uint8Array(totalPixels);
+
+        for (let i = 0; i < totalPixels; i++) {
+          if (data[i * 4 + 3] < alphaThreshold) {
+            isTransparent[i] = 1;
+          }
+        }
+
+        const colorCounts = new Map();
+        for (let i = 0; i < totalPixels; i++) {
+          if (isTransparent[i]) continue;
+          const r = data[i * 4] & 0xf8;
+          const g = data[i * 4 + 1] & 0xf8;
+          const b = data[i * 4 + 2] & 0xf8;
+          const key = (r << 16) | (g << 8) | b;
+          colorCounts.set(key, (colorCounts.get(key) || 0) + 1);
+        }
+
+        const sorted = Array.from(colorCounts.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, maxOpaqueColors);
+
+        const palette = [];
+        const quantizedCache = new Map();
+
+        for (let idx = 0; idx < sorted.length; idx++) {
+          const key = sorted[idx][0];
+          const r = (key >> 16) & 0xff;
+          const g = (key >> 8) & 0xff;
+          const b = key & 0xff;
+          palette.push([r, g, b]);
+          quantizedCache.set(key, idx);
+        }
+
+        if (palette.length === 0) {
+          palette.push([0, 0, 0]);
+        }
+
+        const transparentIndex = palette.length;
+        palette.push([0, 0, 0]);
+
+        let tableSize = 2;
+        while (tableSize < palette.length) {
+          tableSize <<= 1;
+        }
+        while (palette.length < tableSize) {
+          palette.push([0, 0, 0]);
+        }
+
+        function nearestPaletteIndex(r, g, b) {
+          const qr = r & 0xf8;
+          const qg = g & 0xf8;
+          const qb = b & 0xf8;
+          const qKey = (qr << 16) | (qg << 8) | qb;
+          const cached = quantizedCache.get(qKey);
+          if (cached !== undefined) return cached;
+
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          for (let i = 0; i < transparentIndex; i++) {
+            const [pr, pg, pb] = palette[i];
+            const dr = r - pr;
+            const dg = g - pg;
+            const db = b - pb;
+            const dist = dr * dr + dg * dg + db * db;
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestIdx = i;
+              if (dist === 0) break;
+            }
+          }
+          quantizedCache.set(qKey, bestIdx);
+          return bestIdx;
+        }
+
+        const indices = new Uint8Array(totalPixels);
+        for (let i = 0; i < totalPixels; i++) {
+          if (isTransparent[i]) {
+            indices[i] = transparentIndex;
+          } else {
+            indices[i] = nearestPaletteIndex(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+          }
+        }
+
+        return { palette, tableSize, transparentIndex, indices };
+      }
+
+      function encodeLzw(minCodeSize, indexStream) {
+        const clearCode = 1 << minCodeSize;
+        const eoiCode = clearCode + 1;
+        const maxCode = 4096;
+
+        const outBytes = [];
+        let bitBuffer = 0;
+        let bitCount = 0;
+
+        function writeBits(code, widthBits) {
+          bitBuffer |= code << bitCount;
+          bitCount += widthBits;
+          while (bitCount >= 8) {
+            outBytes.push(bitBuffer & 0xff);
+            bitBuffer >>= 8;
+            bitCount -= 8;
+          }
+        }
+
+        function flushBits() {
+          if (bitCount > 0) {
+            outBytes.push(bitBuffer & 0xff);
+            bitBuffer = 0;
+            bitCount = 0;
+          }
+        }
+
+        let codeSize = minCodeSize + 1;
+        let nextCode = eoiCode + 1;
+        let trie = new Map();
+
+        function resetTrie() {
+          trie = new Map();
+          codeSize = minCodeSize + 1;
+          nextCode = eoiCode + 1;
+        }
+
+        writeBits(clearCode, codeSize);
+        resetTrie();
+
+        if (indexStream.length === 0) {
+          writeBits(eoiCode, codeSize);
+          flushBits();
+          return new Uint8Array(outBytes);
+        }
+
+        let prefix = indexStream[0];
+
+        for (let i = 1; i < indexStream.length; i++) {
+          const k = indexStream[i];
+          const key = prefix * 4096 + k;
+          if (trie.has(key)) {
+            prefix = trie.get(key);
+          } else {
+            writeBits(prefix, codeSize);
+            if (nextCode < maxCode) {
+              trie.set(key, nextCode++);
+              if (nextCode > (1 << codeSize) && codeSize < 12) {
+                codeSize++;
+              }
+            } else {
+              writeBits(clearCode, codeSize);
+              resetTrie();
+            }
+            prefix = k;
+          }
+        }
+
+        writeBits(prefix, codeSize);
+        writeBits(eoiCode, codeSize);
+        flushBits();
+
+        return new Uint8Array(outBytes);
+      }
+
+      function writeSubBlocks(rawBytes, targetArray) {
+        let offset = 0;
+        while (offset < rawBytes.length) {
+          const chunkLen = Math.min(255, rawBytes.length - offset);
+          targetArray.push(chunkLen);
+          for (let i = 0; i < chunkLen; i++) {
+            targetArray.push(rawBytes[offset + i]);
+          }
+          offset += chunkLen;
+        }
+        targetArray.push(0x00);
+      }
+
+      const out = [];
+      const header = 'GIF89a';
+      for (let i = 0; i < header.length; i++) out.push(header.charCodeAt(i));
+
+      out.push(width & 0xff, (width >> 8) & 0xff);
+      out.push(height & 0xff, (height >> 8) & 0xff);
+      out.push(0x00, 0x00, 0x00);
+
+      // NETSCAPE2.0 Loop Extension
+      out.push(0x21, 0xff, 0x0b);
+      const netscape = 'NETSCAPE2.0';
+      for (let i = 0; i < netscape.length; i++) out.push(netscape.charCodeAt(i));
+      out.push(0x03, 0x01, loopCount & 0xff, (loopCount >> 8) & 0xff, 0x00);
+
+      for (const frame of frames) {
+        const { palette, tableSize, transparentIndex, indices } = buildPaletteAndIndices(frame.imageData);
+
+        const delayCs = Math.max(2, Math.round((frame.delayMs || 100) / 10));
+        out.push(0x21, 0xf9, 0x04);
+        out.push((2 << 2) | 0x01); // Disposal 2 (restore background/transparent) + transparent flag
+        out.push(delayCs & 0xff, (delayCs >> 8) & 0xff);
+        out.push(transparentIndex & 0xff);
+        out.push(0x00);
+
+        out.push(0x2c);
+        out.push(0x00, 0x00, 0x00, 0x00);
+        out.push(width & 0xff, (width >> 8) & 0xff);
+        out.push(height & 0xff, (height >> 8) & 0xff);
+
+        const sizeBits = Math.log2(tableSize) - 1;
+        out.push(0x80 | (sizeBits & 0x07));
+
+        for (let i = 0; i < tableSize; i++) {
+          const [r, g, b] = palette[i] || [0, 0, 0];
+          out.push(r & 0xff, g & 0xff, b & 0xff);
+        }
+
+        const minCodeSize = Math.max(2, Math.log2(tableSize));
+        out.push(minCodeSize);
+        const lzwStream = encodeLzw(minCodeSize, indices);
+        writeSubBlocks(lzwStream, out);
+      }
+
+      out.push(0x3b);
+      return new Uint8Array(out);
+    }
+
+    /**
+     * =========================================================================
+     * 3. PROCEDURAL SAMPLE GIF GENERATOR
+     * =========================================================================
+     */
+    function generateSampleGifBytes() {
+      const width = 240;
+      const height = 240;
+      const totalFrames = 14;
+      const sampleFrames = [];
+
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = width;
+      offCanvas.height = height;
+      const ctx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+      for (let f = 0; f < totalFrames; f++) {
+        const progress = f / totalFrames;
+        const angle = progress * Math.PI * 2;
+        const pulse = 1 + Math.sin(angle) * 0.07;
+
+        ctx.fillStyle = '#eef2ff';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.save();
+        ctx.translate(width / 2, height / 2);
+        ctx.scale(pulse, pulse);
+
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.arc(0, 0, 72, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(72, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.rotate(angle * 0.25);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(0, -42);
+        ctx.lineTo(42, 0);
+        ctx.lineTo(0, 42);
+        ctx.lineTo(-42, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.rotate(-angle * 0.25);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 30px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('O', 0, 1);
+
+        ctx.restore();
+
+        sampleFrames.push({
+          imageData: ctx.getImageData(0, 0, width, height),
+          delayMs: 90
+        });
+      }
+
+      return encodeGif(width, height, sampleFrames, 0, { maxColors: 254, alphaThreshold: 128 });
+    }
+
+    /**
+     * =========================================================================
+     * 4. APPLICATION STATE & IMAGE PROCESSING TOOLS
+     * =========================================================================
+     */
+    const state = {
+      fileName: 'animation.gif',
+      width: 0,
+      height: 0,
+      loopCount: 0,
+      frames: [],
+      originalFrames: [],
+      undoStack: [],
+      redoStack: [],
+      currentFrameIdx: 0,
+      toolMode: 'wand', // 'wand' | 'global' | 'eraser' | 'restore'
+      tolerance: 28,
+      featherThreshold: 128,
+      brushSize: 12,
+      autoApplyOnClick: true,
+      selectionMask: null,
+      sampledColor: null,
+      zoomScale: 0, // 0 = auto fit
+      isDrawingStroke: false,
+      isPlayingPreview: true,
+      previewTimerId: null,
+      previewFrameIdx: 0,
+      exportPreset: 'original', // 'original' | 'custom'
+      lockAspect: true
+    };
+
+    const els = {
+      gifFileInput: document.getElementById('gifFileInput'),
+      sampleGifBtn: document.getElementById('sampleGifBtn'),
+      sampleGifBtnInline: document.getElementById('sampleGifBtnInline'),
+      openExportModalBtn: document.getElementById('openExportModalBtn'),
+      themeToggleBtn: document.getElementById('themeToggleBtn'),
+      helpModalBtn: document.getElementById('helpModalBtn'),
+      helpModal: document.getElementById('helpModal'),
+      closeHelpModalBtn: document.getElementById('closeHelpModalBtn'),
+      closeHelpModalFooterBtn: document.getElementById('closeHelpModalFooterBtn'),
+      dropZone: document.getElementById('dropZone'),
+      workspace: document.getElementById('workspace'),
+      statusBanner: document.getElementById('statusBanner'),
+      statusBannerBox: document.getElementById('statusBannerBox'),
+      statusBannerText: document.getElementById('statusBannerText'),
+      closeBannerBtn: document.getElementById('closeBannerBtn'),
+      frameCounterBadge: document.getElementById('frameCounterBadge'),
+      toolWandBtn: document.getElementById('toolWandBtn'),
+      toolGlobalBtn: document.getElementById('toolGlobalBtn'),
+      toolEraserBtn: document.getElementById('toolEraserBtn'),
+      toolRestoreBtn: document.getElementById('toolRestoreBtn'),
+      colorSampleRow: document.getElementById('colorSampleRow'),
+      brushControlRow: document.getElementById('brushControlRow'),
+      toleranceControlRow: document.getElementById('toleranceControlRow'),
+      brushSizeSlider: document.getElementById('brushSizeSlider'),
+      brushSizeValue: document.getElementById('brushSizeValue'),
+      sampledColorSwatch: document.getElementById('sampledColorSwatch'),
+      sampledColorLabel: document.getElementById('sampledColorLabel'),
+      autoApplyOnClick: document.getElementById('autoApplyOnClick'),
+      toleranceSlider: document.getElementById('toleranceSlider'),
+      toleranceValue: document.getElementById('toleranceValue'),
+      featherSlider: document.getElementById('featherSlider'),
+      featherValue: document.getElementById('featherValue'),
+      applyCurrentBtn: document.getElementById('applyCurrentBtn'),
+      applyAllBtn: document.getElementById('applyAllBtn'),
+      clearSelectionBtn: document.getElementById('clearSelectionBtn'),
+      undoBtn: document.getElementById('undoBtn'),
+      redoBtn: document.getElementById('redoBtn'),
+      resetFramesBtn: document.getElementById('resetFramesBtn'),
+      canvasViewport: document.getElementById('canvasViewport'),
+      editorCanvas: document.getElementById('editorCanvas'),
+      zoomBadge: document.getElementById('zoomBadge'),
+      zoomOutBtn: document.getElementById('zoomOutBtn'),
+      zoomFitBtn: document.getElementById('zoomFitBtn'),
+      zoomInBtn: document.getElementById('zoomInBtn'),
+      prevFrameBtn: document.getElementById('prevFrameBtn'),
+      nextFrameBtn: document.getElementById('nextFrameBtn'),
+      frameStrip: document.getElementById('frameStrip'),
+      globalDelayInput: document.getElementById('globalDelayInput'),
+      applyGlobalDelayBtn: document.getElementById('applyGlobalDelayBtn'),
+      livePreviewCanvas: document.getElementById('livePreviewCanvas'),
+      toggleAnimPlayBtn: document.getElementById('toggleAnimPlayBtn'),
+      gifMetaLabel: document.getElementById('gifMetaLabel'),
+      loopMetaLabel: document.getElementById('loopMetaLabel'),
+      // Export modal elements
+      exportModal: document.getElementById('exportModal'),
+      closeExportModalBtn: document.getElementById('closeExportModalBtn'),
+      cancelExportBtn: document.getElementById('cancelExportBtn'),
+      exportModeOriginalBtn: document.getElementById('exportModeOriginalBtn'),
+      exportModeCustomBtn: document.getElementById('exportModeCustomBtn'),
+      originalPresetSummary: document.getElementById('originalPresetSummary'),
+      customExportPanel: document.getElementById('customExportPanel'),
+      enableTargetSizeChk: document.getElementById('enableTargetSizeChk'),
+      targetSizeInputGroup: document.getElementById('targetSizeInputGroup'),
+      targetMaxMbInput: document.getElementById('targetMaxMbInput'),
+      manualCustomControls: document.getElementById('manualCustomControls'),
+      exportWidthInput: document.getElementById('exportWidthInput'),
+      exportHeightInput: document.getElementById('exportHeightInput'),
+      lockAspectBtn: document.getElementById('lockAspectBtn'),
+      exportMaxColorsSelect: document.getElementById('exportMaxColorsSelect'),
+      exportFrameStepSelect: document.getElementById('exportFrameStepSelect'),
+      exportProgressBox: document.getElementById('exportProgressBox'),
+      exportProgressTitle: document.getElementById('exportProgressTitle'),
+      exportProgressDetail: document.getElementById('exportProgressDetail'),
+      confirmExportBtn: document.getElementById('confirmExportBtn')
+    };
+
+    const editorCtx = els.editorCanvas.getContext('2d', { willReadFrequently: true });
+    const previewCtx = els.livePreviewCanvas.getContext('2d');
+
+    function showBanner(message, type = 'info') {
+      els.statusBanner.classList.remove('hidden');
+      els.statusBannerText.textContent = message;
+      els.statusBannerBox.className = 'rounded-xl px-4 py-2 text-xs sm:text-sm flex items-center justify-between gap-3 border ';
+      if (type === 'error') {
+        els.statusBannerBox.className += 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-200';
+      } else if (type === 'success') {
+        els.statusBannerBox.className += 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-200';
+      } else {
+        els.statusBannerBox.className += 'bg-indigo-500/15 border-indigo-500/40 text-indigo-700 dark:text-indigo-200';
+      }
+    }
+
+    function hideBanner() {
+      els.statusBanner.classList.add('hidden');
+    }
+
+    function cloneImageData(imgData) {
+      return new ImageData(new Uint8ClampedArray(imgData.data), imgData.width, imgData.height);
+    }
+
+    function createThumbnailUrl(imageData) {
+      const c = document.createElement('canvas');
+      c.width = imageData.width;
+      c.height = imageData.height;
+      c.getContext('2d').putImageData(imageData, 0, 0);
+      return c.toDataURL('image/png');
+    }
+
+    function isColorMatch(r1, g1, b1, r2, g2, b2, tolerance) {
+      const dr = r1 - r2;
+      const dg = g1 - g2;
+      const db = b1 - b2;
+      return Math.sqrt(dr * dr + dg * dg + db * db) <= tolerance * 0.86;
+    }
+
+    function computeMagicWandMask(imageData, startX, startY, tolerance) {
+      const w = imageData.width;
+      const h = imageData.height;
+      const data = imageData.data;
+      const mask = new Uint8Array(w * h);
+
+      if (startX < 0 || startX >= w || startY < 0 || startY >= h) {
+        return { mask, targetColor: null };
+      }
+
+      const startIdx = startY * w + startX;
+      const startAlpha = data[startIdx * 4 + 3];
+      const targetR = data[startIdx * 4];
+      const targetG = data[startIdx * 4 + 1];
+      const targetB = data[startIdx * 4 + 2];
+
+      const visited = new Uint8Array(w * h);
+      const queue = new Int32Array(w * h);
+      let head = 0;
+      let tail = 0;
+
+      visited[startIdx] = 1;
+      queue[tail++] = startIdx;
+
+      const targetIsTransparent = startAlpha < state.featherThreshold;
+
+      while (head < tail) {
+        const idx = queue[head++];
+        const px = idx % w;
+        const py = (idx - px) / w;
+        const base = idx * 4;
+        const a = data[base + 3];
+
+        let matches = false;
+        if (targetIsTransparent) {
+          matches = a < state.featherThreshold;
+        } else if (a >= state.featherThreshold) {
+          matches = isColorMatch(data[base], data[base + 1], data[base + 2], targetR, targetG, targetB, tolerance);
+        }
+
+        if (matches) {
+          mask[idx] = 1;
+          if (px > 0 && !visited[idx - 1]) {
+            visited[idx - 1] = 1;
+            queue[tail++] = idx - 1;
+          }
+          if (px < w - 1 && !visited[idx + 1]) {
+            visited[idx + 1] = 1;
+            queue[tail++] = idx + 1;
+          }
+          if (py > 0 && !visited[idx - w]) {
+            visited[idx - w] = 1;
+            queue[tail++] = idx - w;
+          }
+          if (py < h - 1 && !visited[idx + w]) {
+            visited[idx + w] = 1;
+            queue[tail++] = idx + w;
+          }
+        }
+      }
+
+      return {
+        mask,
+        targetColor: targetIsTransparent ? null : { r: targetR, g: targetG, b: targetB }
+      };
+    }
+
+    function computeGlobalColorKeyMask(imageData, startX, startY, tolerance) {
+      const w = imageData.width;
+      const h = imageData.height;
+      const data = imageData.data;
+      const mask = new Uint8Array(w * h);
+
+      if (startX < 0 || startX >= w || startY < 0 || startY >= h) {
+        return { mask, targetColor: null };
+      }
+
+      const startIdx = startY * w + startX;
+      if (data[startIdx * 4 + 3] < state.featherThreshold) {
+        return { mask, targetColor: null };
+      }
+
+      const targetR = data[startIdx * 4];
+      const targetG = data[startIdx * 4 + 1];
+      const targetB = data[startIdx * 4 + 2];
+
+      for (let i = 0; i < w * h; i++) {
+        const base = i * 4;
+        if (data[base + 3] >= state.featherThreshold) {
+          if (isColorMatch(data[base], data[base + 1], data[base + 2], targetR, targetG, targetB, tolerance)) {
+            mask[i] = 1;
+          }
+        }
+      }
+
+      return {
+        mask,
+        targetColor: { r: targetR, g: targetG, b: targetB }
+      };
+    }
+
+    function applyRemovalToSingleFrame(frame, mask, color, tolerance) {
+      const data = frame.imageData.data;
+      const total = state.width * state.height;
+
+      if (mask && mask.length === total) {
+        for (let i = 0; i < total; i++) {
+          if (mask[i]) data[i * 4 + 3] = 0;
+        }
+      } else if (color) {
+        for (let i = 0; i < total; i++) {
+          const base = i * 4;
+          if (data[base + 3] > 0) {
+            if (isColorMatch(data[base], data[base + 1], data[base + 2], color.r, color.g, color.b, tolerance)) {
+              data[base + 3] = 0;
+            }
+          }
+        }
+      }
+
+      for (let i = 0; i < total; i++) {
+        const aIdx = i * 4 + 3;
+        data[aIdx] = data[aIdx] < state.featherThreshold ? 0 : 255;
+      }
+
+      frame.thumbUrl = createThumbnailUrl(frame.imageData);
+    }
+
+    function updateHistoryButtons() {
+      els.undoBtn.disabled = state.undoStack.length === 0;
+      els.redoBtn.disabled = state.redoStack.length === 0;
+    }
+
+    function pushUndoSnapshot() {
+      const snapshot = state.frames.map((f) => ({
+        imageData: cloneImageData(f.imageData),
+        delayMs: f.delayMs
+      }));
+      state.undoStack.push(snapshot);
+      if (state.undoStack.length > 30) state.undoStack.shift();
+      state.redoStack = [];
+      updateHistoryButtons();
+    }
+
+    function undoLastAction() {
+      if (!state.undoStack.length) return;
+      const currentSnapshot = state.frames.map((f) => ({
+        imageData: cloneImageData(f.imageData),
+        delayMs: f.delayMs
+      }));
+      state.redoStack.push(currentSnapshot);
+
+      const prev = state.undoStack.pop();
+      state.frames = prev.map((item) => ({
+        imageData: item.imageData,
+        delayMs: item.delayMs,
+        thumbUrl: createThumbnailUrl(item.imageData)
+      }));
+      state.selectionMask = null;
+      updateHistoryButtons();
+      refreshAllUiAfterEdit();
+    }
+
+    function redoLastAction() {
+      if (!state.redoStack.length) return;
+      const currentSnapshot = state.frames.map((f) => ({
+        imageData: cloneImageData(f.imageData),
+        delayMs: f.delayMs
+      }));
+      state.undoStack.push(currentSnapshot);
+
+      const next = state.redoStack.pop();
+      state.frames = next.map((item) => ({
+        imageData: item.imageData,
+        delayMs: item.delayMs,
+        thumbUrl: createThumbnailUrl(item.imageData)
+      }));
+      state.selectionMask = null;
+      updateHistoryButtons();
+      refreshAllUiAfterEdit();
+    }
+
+    function applyToCurrentFrame() {
+      if (!state.frames.length) return;
+      const currentFrame = state.frames[state.currentFrameIdx];
+      if (!currentFrame) return;
+      if (!state.selectionMask && !state.sampledColor) return;
+
+      pushUndoSnapshot();
+      if (state.selectionMask) {
+        applyRemovalToSingleFrame(currentFrame, state.selectionMask, null, state.tolerance);
+      } else {
+        applyRemovalToSingleFrame(currentFrame, null, state.sampledColor, state.tolerance);
+      }
+
+      state.selectionMask = null;
+      refreshAllUiAfterEdit();
+    }
+
+    function applyToAllFrames() {
+      if (!state.frames.length) return;
+      if (!state.sampledColor && !state.selectionMask) return;
+
+      pushUndoSnapshot();
+      for (let i = 0; i < state.frames.length; i++) {
+        const frame = state.frames[i];
+        if (state.toolMode === 'wand' && state.sampledColor && typeof state.sampledColor.x === 'number') {
+          const { mask } = computeMagicWandMask(
+            frame.imageData,
+            state.sampledColor.x,
+            state.sampledColor.y,
+            state.tolerance
+          );
+          applyRemovalToSingleFrame(frame, mask, state.sampledColor, state.tolerance);
+        } else if (state.sampledColor) {
+          applyRemovalToSingleFrame(frame, null, state.sampledColor, state.tolerance);
+        } else if (i === state.currentFrameIdx && state.selectionMask) {
+          applyRemovalToSingleFrame(frame, state.selectionMask, null, state.tolerance);
+        }
+      }
+
+      state.selectionMask = null;
+      refreshAllUiAfterEdit();
+      showBanner(`Background removed across all ${state.frames.length} frames.`, 'success');
+    }
+
+    function resetToOriginalFrames() {
+      if (!state.originalFrames.length) return;
+      pushUndoSnapshot();
+      state.frames = state.originalFrames.map((f) => {
+        const copy = cloneImageData(f.imageData);
+        return {
+          imageData: copy,
+          delayMs: f.delayMs,
+          thumbUrl: createThumbnailUrl(copy)
+        };
+      });
+      state.selectionMask = null;
+      state.sampledColor = null;
+      updateSampledColorUI(null);
+      refreshAllUiAfterEdit();
+      showBanner('Restored original GIF frames.', 'info');
+    }
+
+    // Brush Stroke (Eraser / Restore from original frame)
+    function applyBrushAt(px, py) {
+      const frame = state.frames[state.currentFrameIdx];
+      const origFrame = state.originalFrames[state.currentFrameIdx];
+      if (!frame || !origFrame) return;
+
+      const radius = Math.max(1, Math.floor(state.brushSize / 2));
+      const rSq = radius * radius;
+      const w = state.width;
+      const h = state.height;
+      const dst = frame.imageData.data;
+      const src = origFrame.imageData.data;
+
+      const minX = Math.max(0, px - radius);
+      const maxX = Math.min(w - 1, px + radius);
+      const minY = Math.max(0, py - radius);
+      const maxY = Math.min(h - 1, py + radius);
+
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const dx = x - px;
+          const dy = y - py;
+          if (dx * dx + dy * dy <= rSq) {
+            const base = (y * w + x) * 4;
+            if (state.toolMode === 'eraser') {
+              dst[base + 3] = 0;
+            } else if (state.toolMode === 'restore') {
+              dst[base] = src[base];
+              dst[base + 1] = src[base + 1];
+              dst[base + 2] = src[base + 2];
+              dst[base + 3] = src[base + 3] < state.featherThreshold ? 0 : 255;
+            }
+          }
+        }
+      }
+      renderEditorCanvas();
+    }
+
+    /**
+     * =========================================================================
+     * 5. RENDERING CANVAS, FILMSTRIP & LIVE PREVIEW
+     * =========================================================================
+     */
+    function applyCanvasZoom() {
+      if (!state.width || !state.height) return;
+      if (state.zoomScale === 0) {
+        els.editorCanvas.style.width = '';
+        els.editorCanvas.style.height = '';
+        els.editorCanvas.classList.add('max-w-full', 'h-auto');
+        els.zoomBadge.textContent = 'Fit';
+      } else {
+        els.editorCanvas.classList.remove('max-w-full', 'h-auto');
+        els.editorCanvas.style.width = `${Math.round(state.width * state.zoomScale)}px`;
+        els.editorCanvas.style.height = `${Math.round(state.height * state.zoomScale)}px`;
+        els.zoomBadge.textContent = `${Math.round(state.zoomScale * 100)}%`;
+      }
+    }
+
+    function renderEditorCanvas() {
+      const frame = state.frames[state.currentFrameIdx];
+      if (!frame) return;
+
+      els.editorCanvas.width = state.width;
+      els.editorCanvas.height = state.height;
+      applyCanvasZoom();
+
+      editorCtx.clearRect(0, 0, state.width, state.height);
+      editorCtx.putImageData(frame.imageData, 0, 0);
+
+      if (state.selectionMask) {
+        const overlay = editorCtx.createImageData(state.width, state.height);
+        const oData = overlay.data;
+        const mask = state.selectionMask;
+        for (let i = 0; i < mask.length; i++) {
+          if (mask[i]) {
+            const base = i * 4;
+            oData[base] = 244;
+            oData[base + 1] = 63;
+            oData[base + 2] = 94;
+            oData[base + 3] = 135;
+          }
+        }
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = state.width;
+        tempCanvas.height = state.height;
+        tempCanvas.getContext('2d').putImageData(overlay, 0, 0);
+        editorCtx.drawImage(tempCanvas, 0, 0);
+      }
+
+      els.frameCounterBadge.textContent = `Frame ${state.currentFrameIdx + 1} / ${state.frames.length}`;
+
+      const hasActionTarget = !!(state.selectionMask || state.sampledColor);
+      els.applyCurrentBtn.disabled = !hasActionTarget;
+      els.applyAllBtn.disabled = !hasActionTarget;
+      els.clearSelectionBtn.disabled = !state.selectionMask;
+    }
+
+    function renderFrameStrip() {
+      els.frameStrip.innerHTML = '';
+
+      state.frames.forEach((frame, idx) => {
+        const isActive = idx === state.currentFrameIdx;
+        const card = document.createElement('div');
+        card.className = `flex-shrink-0 w-28 rounded-xl border p-2 transition cursor-pointer flex flex-col gap-1.5 ${
+          isActive
+            ? 'bg-indigo-500/10 border-indigo-500 ring-2 ring-indigo-500/25'
+            : 'bg-slate-50 dark:bg-[#0b0e14] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+        }`;
+
+        card.addEventListener('click', () => {
+          state.currentFrameIdx = idx;
+          state.selectionMask = null;
+          renderEditorCanvas();
+          renderFrameStrip();
+        });
+
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'w-full h-20 rounded-lg checkerboard flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-800';
+        const img = document.createElement('img');
+        img.src = frame.thumbUrl;
+        img.alt = `Frame ${idx + 1}`;
+        img.className = 'max-w-full max-h-full object-contain';
+        thumbWrap.appendChild(img);
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'flex items-center justify-between text-[11px]';
+
+        const idxSpan = document.createElement('span');
+        idxSpan.className = `font-semibold font-mono ${isActive ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-500 dark:text-slate-400'}`;
+        idxSpan.textContent = `#${idx + 1}`;
+
+        const delayInput = document.createElement('input');
+        delayInput.type = 'number';
+        delayInput.min = '20';
+        delayInput.max = '5000';
+        delayInput.step = '10';
+        delayInput.value = frame.delayMs;
+        delayInput.title = 'Frame delay (ms)';
+        delayInput.className = 'w-14 px-1 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-right';
+        delayInput.addEventListener('click', (e) => e.stopPropagation());
+        delayInput.addEventListener('change', (e) => {
+          const val = Math.max(20, Math.min(5000, parseInt(e.target.value, 10) || 100));
+          frame.delayMs = val;
+          e.target.value = val;
+        });
+
+        const msLabel = document.createElement('span');
+        msLabel.className = 'text-[10px] text-slate-400';
+        msLabel.textContent = 'ms';
+
+        const rightBox = document.createElement('div');
+        rightBox.className = 'flex items-center gap-0.5';
+        rightBox.appendChild(delayInput);
+        rightBox.appendChild(msLabel);
+
+        metaRow.appendChild(idxSpan);
+        metaRow.appendChild(rightBox);
+
+        card.appendChild(thumbWrap);
+        card.appendChild(metaRow);
+        els.frameStrip.appendChild(card);
+      });
+    }
+
+    function restartLivePreviewLoop() {
+      if (state.previewTimerId) {
+        clearTimeout(state.previewTimerId);
+        state.previewTimerId = null;
+      }
+      if (!state.frames.length) return;
+
+      els.livePreviewCanvas.width = state.width;
+      els.livePreviewCanvas.height = state.height;
+
+      const tick = () => {
+        if (!state.frames.length) return;
+        const idx = state.previewFrameIdx % state.frames.length;
+        const frame = state.frames[idx];
+        previewCtx.clearRect(0, 0, state.width, state.height);
+        previewCtx.putImageData(frame.imageData, 0, 0);
+
+        if (state.isPlayingPreview && state.frames.length > 1) {
+          state.previewFrameIdx = (idx + 1) % state.frames.length;
+          state.previewTimerId = setTimeout(tick, Math.max(20, frame.delayMs || 100));
+        }
+      };
+      tick();
+    }
+
+    function updateSampledColorUI(color) {
+      if (!color) {
+        els.sampledColorSwatch.style.backgroundColor = 'transparent';
+        els.sampledColorLabel.textContent = 'Click canvas';
+        return;
+      }
+      const hex = `#${[color.r, color.g, color.b]
+        .map((n) => n.toString(16).padStart(2, '0'))
+        .join('')}`;
+      els.sampledColorSwatch.style.backgroundColor = `rgb(${color.r}, ${color.g}, ${color.b})`;
+      els.sampledColorLabel.textContent = `RGB(${color.r},${color.g},${color.b}) ${hex}`;
+    }
+
+    function refreshAllUiAfterEdit() {
+      renderEditorCanvas();
+      renderFrameStrip();
+      restartLivePreviewLoop();
+    }
+
+    /**
+     * =========================================================================
+     * 6. LOADING & ADVANCED EXPORT (ORIGINAL VS CUSTOM + TARGET MAX MB)
+     * =========================================================================
+     */
+    function loadGifFromArrayBuffer(buffer, sourceName = 'animation.gif') {
+      try {
+        hideBanner();
+        const decoded = decodeGif(buffer);
+
+        state.fileName = sourceName.replace(/\.gif$/i, '') || 'animation';
+        state.width = decoded.width;
+        state.height = decoded.height;
+        state.loopCount = decoded.loopCount;
+        state.frames = decoded.frames.map((f) => ({
+          imageData: cloneImageData(f.imageData),
+          delayMs: f.delayMs,
+          thumbUrl: createThumbnailUrl(f.imageData)
+        }));
+        state.originalFrames = decoded.frames.map((f) => ({
+          imageData: cloneImageData(f.imageData),
+          delayMs: f.delayMs
+        }));
+        state.undoStack = [];
+        state.redoStack = [];
+        state.currentFrameIdx = 0;
+        state.previewFrameIdx = 0;
+        state.selectionMask = null;
+        state.sampledColor = null;
+        state.zoomScale = 0;
+        state.isPlayingPreview = true;
+
+        els.toggleAnimPlayBtn.textContent = 'Pause';
+        updateHistoryButtons();
+        els.openExportModalBtn.disabled = false;
+        updateSampledColorUI(null);
+
+        els.gifMetaLabel.textContent = `${state.width}×${state.height} px • ${state.frames.length} frames`;
+        els.loopMetaLabel.textContent = state.loopCount === 0 ? 'Loop: ∞' : `Loop: ${state.loopCount}×`;
+
+        els.dropZone.classList.add('hidden');
+        els.workspace.classList.remove('hidden');
+
+        refreshAllUiAfterEdit();
+      } catch (err) {
+        console.error(err);
+        showBanner(err.message || 'Failed to decode GIF file.', 'error');
+      }
+    }
+
+    // Resizes and decimates frames cleanly for Custom / Target MB export
+    function buildScaledExportFrames(targetW, targetH, frameStep) {
+      const sampledFrames = [];
+      for (let i = 0; i < state.frames.length; i += frameStep) {
+        let combinedDelay = 0;
+        for (let j = i; j < Math.min(state.frames.length, i + frameStep); j++) {
+          combinedDelay += state.frames[j].delayMs || 100;
+        }
+        sampledFrames.push({
+          sourceImageData: state.frames[i].imageData,
+          delayMs: combinedDelay
+        });
+      }
+
+      if (targetW === state.width && targetH === state.height) {
+        return sampledFrames.map((item) => {
+          const copy = cloneImageData(item.sourceImageData);
+          const d = copy.data;
+          for (let k = 0; k < d.length; k += 4) {
+            d[k + 3] = d[k + 3] < state.featherThreshold ? 0 : 255;
+          }
+          return { imageData: copy, delayMs: item.delayMs };
+        });
+      }
+
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = state.width;
+      srcCanvas.height = state.height;
+      const srcCtx = srcCanvas.getContext('2d');
+
+      const dstCanvas = document.createElement('canvas');
+      dstCanvas.width = targetW;
+      dstCanvas.height = targetH;
+      const dstCtx = dstCanvas.getContext('2d', { willReadFrequently: true });
+      dstCtx.imageSmoothingEnabled = true;
+      dstCtx.imageSmoothingQuality = 'high';
+
+      return sampledFrames.map((item) => {
+        srcCtx.clearRect(0, 0, state.width, state.height);
+        srcCtx.putImageData(item.sourceImageData, 0, 0);
+
+        dstCtx.clearRect(0, 0, targetW, targetH);
+        dstCtx.drawImage(srcCanvas, 0, 0, targetW, targetH);
+
+        const scaledData = dstCtx.getImageData(0, 0, targetW, targetH);
+        const d = scaledData.data;
+        for (let k = 0; k < d.length; k += 4) {
+          d[k + 3] = d[k + 3] < state.featherThreshold ? 0 : 255;
+        }
+        return { imageData: scaledData, delayMs: item.delayMs };
+      });
+    }
+
+    function openExportModal() {
+      if (!state.frames.length) return;
+      els.originalPresetSummary.textContent = `${state.width}×${state.height} px • ${state.frames.length} frames • 255 colors`;
+      els.exportWidthInput.value = state.width;
+      els.exportHeightInput.value = state.height;
+      els.exportProgressBox.classList.add('hidden');
+      els.exportModal.classList.remove('hidden');
+    }
+
+    function setExportPreset(preset) {
+      state.exportPreset = preset;
+      if (preset === 'original') {
+        els.exportModeOriginalBtn.className =
+          'p-3.5 rounded-xl border text-left transition bg-emerald-500/10 border-emerald-500 text-slate-900 dark:text-white';
+        els.exportModeCustomBtn.className =
+          'p-3.5 rounded-xl border text-left transition bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700';
+        els.customExportPanel.classList.add('hidden');
+      } else {
+        els.exportModeCustomBtn.className =
+          'p-3.5 rounded-xl border text-left transition bg-indigo-500/10 border-indigo-500 text-slate-900 dark:text-white';
+        els.exportModeOriginalBtn.className =
+          'p-3.5 rounded-xl border text-left transition bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700';
+        els.customExportPanel.classList.remove('hidden');
+      }
+    }
+
+    async function runExportPipeline() {
+      if (!state.frames.length) return;
+
+      els.confirmExportBtn.disabled = true;
+      els.exportProgressBox.classList.remove('hidden');
+      els.exportProgressTitle.textContent = 'Encoding transparent GIF...';
+      els.exportProgressDetail.textContent = 'Running LZW compression...';
+
+      // Yield a frame so UI updates progress indicator
+      await new Promise((r) => setTimeout(r, 30));
+
+      try {
+        let finalBytes = null;
+        let finalSummary = '';
+
+        if (state.exportPreset === 'original') {
+          const framesToEncode = buildScaledExportFrames(state.width, state.height, 1);
+          finalBytes = encodeGif(state.width, state.height, framesToEncode, state.loopCount, {
+            maxColors: 254,
+            alphaThreshold: state.featherThreshold
+          });
+          const mb = (finalBytes.length / (1024 * 1024)).toFixed(2);
+          finalSummary = `Original (${state.width}×${state.height} px, ${framesToEncode.length} frames, 255 colors) → ${mb} MB`;
+        } else if (!els.enableTargetSizeChk.checked) {
+          // Manual Custom Quality
+          const outW = Math.max(8, Math.min(4096, parseInt(els.exportWidthInput.value, 10) || state.width));
+          const outH = Math.max(8, Math.min(4096, parseInt(els.exportHeightInput.value, 10) || state.height));
+          const maxColors = parseInt(els.exportMaxColorsSelect.value, 10) || 254;
+          const frameStep = parseInt(els.exportFrameStepSelect.value, 10) || 1;
+
+          const framesToEncode = buildScaledExportFrames(outW, outH, frameStep);
+          finalBytes = encodeGif(outW, outH, framesToEncode, state.loopCount, {
+            maxColors,
+            alphaThreshold: state.featherThreshold
+          });
+          const mb = (finalBytes.length / (1024 * 1024)).toFixed(2);
+          finalSummary = `Custom (${outW}×${outH} px, ${framesToEncode.length} frames, ${maxColors + 1} colors) → ${mb} MB`;
+        } else {
+          // Smart Target Max Size (MB) Auto-Optimizer
+          const targetMb = Math.max(0.05, parseFloat(els.targetMaxMbInput.value) || 2.0);
+          const targetBytes = Math.floor(targetMb * 1024 * 1024);
+
+          // Progressive optimization candidates from highest quality down to aggressive compression
+          const candidates = [
+            { scale: 1.0, colors: 254, step: 1 },
+            { scale: 1.0, colors: 127, step: 1 },
+            { scale: 1.0, colors: 63, step: 1 },
+            { scale: 0.85, colors: 127, step: 1 },
+            { scale: 0.75, colors: 63, step: 1 },
+            { scale: 0.65, colors: 63, step: 1 },
+            { scale: 0.65, colors: 31, step: 2 },
+            { scale: 0.5, colors: 63, step: 2 },
+            { scale: 0.4, colors: 31, step: 2 },
+            { scale: 0.3, colors: 31, step: 3 },
+            { scale: 0.25, colors: 15, step: 3 }
+          ];
+
+          let bestFit = null;
+          let smallestFallback = null;
+
+          for (let i = 0; i < candidates.length; i++) {
+            const c = candidates[i];
+            const outW = Math.max(12, Math.round(state.width * c.scale));
+            const outH = Math.max(12, Math.round(state.height * c.scale));
+            const step = state.frames.length > 2 ? c.step : 1;
+
+            els.exportProgressDetail.textContent = `Pass ${i + 1}/${candidates.length}: testing ${outW}×${outH}px, ${c.colors + 1} colors, step ${step}x...`;
+            await new Promise((r) => setTimeout(r, 15));
+
+            const framesToEncode = buildScaledExportFrames(outW, outH, step);
+            const encoded = encodeGif(outW, outH, framesToEncode, state.loopCount, {
+              maxColors: c.colors,
+              alphaThreshold: state.featherThreshold
+            });
+
+            if (!smallestFallback || encoded.length < smallestFallback.bytes.length) {
+              smallestFallback = {
+                bytes: encoded,
+                w: outW,
+                h: outH,
+                colors: c.colors + 1,
+                frameCount: framesToEncode.length
+              };
+            }
+
+            if (encoded.length <= targetBytes) {
+              bestFit = {
+                bytes: encoded,
+                w: outW,
+                h: outH,
+                colors: c.colors + 1,
+                frameCount: framesToEncode.length
+              };
+              break;
+            }
+          }
+
+          const chosen = bestFit || smallestFallback;
+          finalBytes = chosen.bytes;
+          const achievedMb = (finalBytes.length / (1024 * 1024)).toFixed(2);
+          finalSummary = bestFit
+            ? `Auto-fitted under ${targetMb} MB: ${chosen.w}×${chosen.h} px, ${chosen.frameCount} frames, ${chosen.colors} colors → ${achievedMb} MB`
+            : `Minimum achievable size: ${chosen.w}×${chosen.h} px, ${chosen.frameCount} frames, ${chosen.colors} colors → ${achievedMb} MB`;
+        }
+
+        els.exportProgressTitle.textContent = 'Export complete!';
+        els.exportProgressDetail.textContent = finalSummary;
+
+        const blob = new Blob([finalBytes], { type: 'image/gif' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${state.fileName}-transparent.gif`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+        showBanner(finalSummary, 'success');
+      } catch (err) {
+        console.error(err);
+        els.exportProgressTitle.textContent = 'Export failed';
+        els.exportProgressDetail.textContent = err.message || 'Unknown encoding error';
+      } finally {
+        els.confirmExportBtn.disabled = false;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 7. EVENT LISTENERS (THEME, MODALS, CANVAS, SHORTCUTS, DRAG & DROP)
+     * =========================================================================
+     */
+    // Theme toggle (Default is Dark)
+    els.themeToggleBtn.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    // Help / Tips modal
+    els.helpModalBtn.addEventListener('click', () => els.helpModal.classList.remove('hidden'));
+    els.closeHelpModalBtn.addEventListener('click', () => els.helpModal.classList.add('hidden'));
+    els.closeHelpModalFooterBtn.addEventListener('click', () => els.helpModal.classList.add('hidden'));
+    els.helpModal.addEventListener('click', (e) => {
+      if (e.target === els.helpModal) els.helpModal.classList.add('hidden');
+    });
+
+    // Export modal
+    els.openExportModalBtn.addEventListener('click', openExportModal);
+    els.closeExportModalBtn.addEventListener('click', () => els.exportModal.classList.add('hidden'));
+    els.cancelExportBtn.addEventListener('click', () => els.exportModal.classList.add('hidden'));
+    els.exportModal.addEventListener('click', (e) => {
+      if (e.target === els.exportModal) els.exportModal.classList.add('hidden');
+    });
+
+    els.exportModeOriginalBtn.addEventListener('click', () => setExportPreset('original'));
+    els.exportModeCustomBtn.addEventListener('click', () => setExportPreset('custom'));
+
+    els.enableTargetSizeChk.addEventListener('change', (e) => {
+      const enabled = e.target.checked;
+      els.targetSizeInputGroup.classList.toggle('hidden', !enabled);
+      els.manualCustomControls.classList.toggle('opacity-45', enabled);
+      els.manualCustomControls.classList.toggle('pointer-events-none', enabled);
+    });
+
+    document.querySelectorAll('.mb-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        els.targetMaxMbInput.value = btn.dataset.mb;
+      });
+    });
+
+    document.querySelectorAll('.scale-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pct = parseInt(btn.dataset.scale, 10) / 100;
+        els.exportWidthInput.value = Math.max(8, Math.round(state.width * pct));
+        els.exportHeightInput.value = Math.max(8, Math.round(state.height * pct));
+      });
+    });
+
+    els.lockAspectBtn.addEventListener('click', () => {
+      state.lockAspect = !state.lockAspect;
+      els.lockAspectBtn.className = state.lockAspect
+        ? 'p-1.5 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30'
+        : 'p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700';
+    });
+
+    els.exportWidthInput.addEventListener('input', () => {
+      if (!state.lockAspect || !state.width) return;
+      const w = parseInt(els.exportWidthInput.value, 10);
+      if (w > 0) {
+        els.exportHeightInput.value = Math.max(8, Math.round((w * state.height) / state.width));
+      }
+    });
+
+    els.exportHeightInput.addEventListener('input', () => {
+      if (!state.lockAspect || !state.height) return;
+      const h = parseInt(els.exportHeightInput.value, 10);
+      if (h > 0) {
+        els.exportWidthInput.value = Math.max(8, Math.round((h * state.width) / state.height));
+      }
+    });
+
+    els.confirmExportBtn.addEventListener('click', runExportPipeline);
+
+    // Tool selection
+    function setToolMode(mode) {
+      state.toolMode = mode;
+      const buttons = [
+        { el: els.toolWandBtn, id: 'wand' },
+        { el: els.toolGlobalBtn, id: 'global' },
+        { el: els.toolEraserBtn, id: 'eraser' },
+        { el: els.toolRestoreBtn, id: 'restore' }
+      ];
+      for (const b of buttons) {
+        if (b.id === mode) {
+          b.el.className =
+            'tool-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-center transition bg-indigo-600/15 border-indigo-500 text-indigo-600 dark:text-indigo-300 font-semibold';
+        } else {
+          b.el.className =
+            'tool-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-center transition bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 font-medium';
+        }
+      }
+
+      const isBrush = mode === 'eraser' || mode === 'restore';
+      els.brushControlRow.classList.toggle('hidden', !isBrush);
+      els.colorSampleRow.classList.toggle('hidden', isBrush);
+      els.toleranceControlRow.classList.toggle('hidden', isBrush);
+    }
+
+    els.toolWandBtn.addEventListener('click', () => setToolMode('wand'));
+    els.toolGlobalBtn.addEventListener('click', () => setToolMode('global'));
+    els.toolEraserBtn.addEventListener('click', () => setToolMode('eraser'));
+    els.toolRestoreBtn.addEventListener('click', () => setToolMode('restore'));
+
+    els.brushSizeSlider.addEventListener('input', (e) => {
+      state.brushSize = parseInt(e.target.value, 10);
+      els.brushSizeValue.textContent = `${state.brushSize} px`;
+    });
+
+    // Canvas pointer interactions (Wand/Color Key click & Brush drag)
+    function getCanvasPixelCoords(canvas, clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return { x: 0, y: 0 };
+      const x = Math.floor(((clientX - rect.left) * canvas.width) / rect.width);
+      const y = Math.floor(((clientY - rect.top) * canvas.height) / rect.height);
+      return {
+        x: Math.max(0, Math.min(canvas.width - 1, x)),
+        y: Math.max(0, Math.min(canvas.height - 1, y))
+      };
+    }
+
+    els.editorCanvas.addEventListener('pointerdown', (e) => {
+      const frame = state.frames[state.currentFrameIdx];
+      if (!frame) return;
+      const { x, y } = getCanvasPixelCoords(els.editorCanvas, e.clientX, e.clientY);
+
+      if (state.toolMode === 'eraser' || state.toolMode === 'restore') {
+        pushUndoSnapshot();
+        state.isDrawingStroke = true;
+        els.editorCanvas.setPointerCapture(e.pointerId);
+        applyBrushAt(x, y);
+        return;
+      }
+
+      const result =
+        state.toolMode === 'wand'
+          ? computeMagicWandMask(frame.imageData, x, y, state.tolerance)
+          : computeGlobalColorKeyMask(frame.imageData, x, y, state.tolerance);
+
+      if (result.targetColor) {
+        state.sampledColor = { ...result.targetColor, x, y };
+        updateSampledColorUI(state.sampledColor);
+      } else {
+        state.sampledColor = { r: 0, g: 0, b: 0, x, y };
+        updateSampledColorUI(null);
+      }
+
+      state.selectionMask = result.mask;
+
+      if (state.autoApplyOnClick) {
+        applyToCurrentFrame();
+      } else {
+        renderEditorCanvas();
+      }
+    });
+
+    els.editorCanvas.addEventListener('pointermove', (e) => {
+      if (!state.isDrawingStroke) return;
+      const { x, y } = getCanvasPixelCoords(els.editorCanvas, e.clientX, e.clientY);
+      applyBrushAt(x, y);
+    });
+
+    els.editorCanvas.addEventListener('pointerup', () => {
+      if (!state.isDrawingStroke) return;
+      state.isDrawingStroke = false;
+      const frame = state.frames[state.currentFrameIdx];
+      if (frame) {
+        frame.thumbUrl = createThumbnailUrl(frame.imageData);
+        renderFrameStrip();
+        restartLivePreviewLoop();
+      }
+    });
+
+    // Zoom controls
+    els.zoomInBtn.addEventListener('click', () => {
+      if (!state.width) return;
+      const current = state.zoomScale === 0 ? 1 : state.zoomScale;
+      state.zoomScale = Math.min(8, +(current + 0.5).toFixed(2));
+      applyCanvasZoom();
+    });
+
+    els.zoomOutBtn.addEventListener('click', () => {
+      if (!state.width) return;
+      const current = state.zoomScale === 0 ? 1 : state.zoomScale;
+      state.zoomScale = Math.max(0.25, +(current - 0.25).toFixed(2));
+      applyCanvasZoom();
+    });
+
+    els.zoomFitBtn.addEventListener('click', () => {
+      state.zoomScale = 0;
+      applyCanvasZoom();
+    });
+
+    // Sliders & Action Buttons
+    els.autoApplyOnClick.addEventListener('change', (e) => {
+      state.autoApplyOnClick = e.target.checked;
+      if (state.autoApplyOnClick && state.selectionMask) applyToCurrentFrame();
+      else renderEditorCanvas();
+    });
+
+    els.toleranceSlider.addEventListener('input', (e) => {
+      state.tolerance = parseInt(e.target.value, 10);
+      els.toleranceValue.textContent = String(state.tolerance);
+
+      if (!state.autoApplyOnClick && state.sampledColor && typeof state.sampledColor.x === 'number') {
+        const frame = state.frames[state.currentFrameIdx];
+        if (frame) {
+          const res =
+            state.toolMode === 'wand'
+              ? computeMagicWandMask(frame.imageData, state.sampledColor.x, state.sampledColor.y, state.tolerance)
+              : computeGlobalColorKeyMask(frame.imageData, state.sampledColor.x, state.sampledColor.y, state.tolerance);
+          state.selectionMask = res.mask;
+          renderEditorCanvas();
+        }
+      }
+    });
+
+    els.featherSlider.addEventListener('input', (e) => {
+      state.featherThreshold = parseInt(e.target.value, 10);
+      els.featherValue.textContent = String(state.featherThreshold);
+    });
+
+    els.applyCurrentBtn.addEventListener('click', applyToCurrentFrame);
+    els.applyAllBtn.addEventListener('click', applyToAllFrames);
+    els.clearSelectionBtn.addEventListener('click', () => {
+      state.selectionMask = null;
+      renderEditorCanvas();
+    });
+    els.undoBtn.addEventListener('click', undoLastAction);
+    els.redoBtn.addEventListener('click', redoLastAction);
+    els.resetFramesBtn.addEventListener('click', resetToOriginalFrames);
+
+    els.prevFrameBtn.addEventListener('click', () => {
+      if (!state.frames.length) return;
+      state.currentFrameIdx = (state.currentFrameIdx - 1 + state.frames.length) % state.frames.length;
+      state.selectionMask = null;
+      renderEditorCanvas();
+      renderFrameStrip();
+    });
+
+    els.nextFrameBtn.addEventListener('click', () => {
+      if (!state.frames.length) return;
+      state.currentFrameIdx = (state.currentFrameIdx + 1) % state.frames.length;
+      state.selectionMask = null;
+      renderEditorCanvas();
+      renderFrameStrip();
+    });
+
+    els.applyGlobalDelayBtn.addEventListener('click', () => {
+      if (!state.frames.length) return;
+      const val = Math.max(20, Math.min(5000, parseInt(els.globalDelayInput.value, 10) || 100));
+      els.globalDelayInput.value = val;
+      for (const f of state.frames) f.delayMs = val;
+      renderFrameStrip();
+      restartLivePreviewLoop();
+      showBanner(`Applied ${val} ms delay to all frames.`, 'info');
+    });
+
+    els.toggleAnimPlayBtn.addEventListener('click', () => {
+      state.isPlayingPreview = !state.isPlayingPreview;
+      els.toggleAnimPlayBtn.textContent = state.isPlayingPreview ? 'Pause' : 'Play';
+      if (state.isPlayingPreview) {
+        restartLivePreviewLoop();
+      } else if (state.previewTimerId) {
+        clearTimeout(state.previewTimerId);
+        state.previewTimerId = null;
+      }
+    });
+
+    els.closeBannerBtn.addEventListener('click', hideBanner);
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redoLastAction();
+        else undoLastAction();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redoLastAction();
+      } else if (e.key === 'ArrowLeft') {
+        els.prevFrameBtn.click();
+      } else if (e.key === 'ArrowRight') {
+        els.nextFrameBtn.click();
+      } else if (e.key === 'Escape') {
+        els.helpModal.classList.add('hidden');
+        els.exportModal.classList.add('hidden');
+      }
+    });
+
+    // File input & Drag-and-Drop
+    els.gifFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        loadGifFromArrayBuffer(buf, file.name);
+      } catch (err) {
+        showBanner('Failed to read file from disk.', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach((evtName) => {
+      window.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        els.dropZone.classList.add('border-indigo-500');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evtName) => {
+      window.addEventListener(evtName, (e) => {
+        if (evtName === 'drop') e.preventDefault();
+        els.dropZone.classList.remove('border-indigo-500');
+      });
+    });
+
+    window.addEventListener('drop', async (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      if (!file.type.includes('gif') && !file.name.toLowerCase().endsWith('.gif')) {
+        showBanner('Please drop a valid .GIF file.', 'error');
+        return;
+      }
+      const buf = await file.arrayBuffer();
+      loadGifFromArrayBuffer(buf, file.name);
+    });
+
+    function loadProceduralSample() {
+      const bytes = generateSampleGifBytes();
+      loadGifFromArrayBuffer(bytes.buffer, 'sample-logo.gif');
+    }
+
+    els.sampleGifBtn.addEventListener('click', loadProceduralSample);
+    els.sampleGifBtnInline.addEventListener('click', loadProceduralSample);
+  </script>
+</body>
+</html>
